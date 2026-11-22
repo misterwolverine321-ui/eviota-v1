@@ -556,49 +556,51 @@ export function ComicReader({
           <BookLoader label="Extracting pages" sub={total ? `0 / ${total}` : undefined} />
         </div>
       ) : (
-        <div ref={contentRef} className="flex items-center" style={centredContent}>
-          {ordered.map((p, i) => {
-            const size = sizes[i];
-            const style = size
-              ? { width: `${size.w}px`, height: `${size.h}px` }
-              : { aspectRatio: `${p.width} / ${p.height}` };
-            // Guided view aims the zoom at a rect inside the page box, so the
-            // element showing the current page reports its own geometry.
-            const pageRef = (el: HTMLElement | null) => {
-              if (p.id === currentPanel?.id) pageElRef.current = el;
-            };
-            return p.part ? (
-              // Split spread: crop with CSS instead of re-encoding the half.
-              // The wrapper shows one half of a double-width image, so there
-              // is still exactly one <img> per panel.
-              <div
-                key={p.id}
-                ref={pageRef}
-                className="relative shrink-0 overflow-hidden"
-                style={style}
-              >
+        <div style={{ ...centredContent, padding: zoomer.zoomed ? `${box.h}px ${box.w}px` : 0 }}>
+          <div ref={contentRef} className="flex items-center" style={{ gap: GAP }}>
+            {ordered.map((p, i) => {
+              const size = sizes[i];
+              const style = size
+                ? { width: `${size.w}px`, height: `${size.h}px` }
+                : { aspectRatio: `${p.width} / ${p.height}` };
+              // Guided view aims the zoom at a rect inside the page box, so the
+              // element showing the current page reports its own geometry.
+              const pageRef = (el: HTMLElement | null) => {
+                if (p.id === currentPanel?.id) pageElRef.current = el;
+              };
+              return p.part ? (
+                // Split spread: crop with CSS instead of re-encoding the half.
+                // The wrapper shows one half of a double-width image, so there
+                // is still exactly one <img> per panel.
+                <div
+                  key={p.id}
+                  ref={pageRef}
+                  className="relative shrink-0 overflow-hidden"
+                  style={style}
+                >
+                  <img
+                    src={sharp[p.id] ?? adjusted[p.id] ?? p.url}
+                    alt={`Page ${panels.indexOf(p) + 1} of ${panels.length}, ${
+                      p.part === "l" ? "left" : "right"
+                    } half`}
+                    className="absolute inset-y-0 h-full w-auto max-w-none select-none"
+                    style={{ left: p.part === "l" ? 0 : "-100%" }}
+                    draggable={false}
+                  />
+                </div>
+              ) : (
                 <img
+                  key={p.id}
+                  ref={pageRef}
                   src={sharp[p.id] ?? adjusted[p.id] ?? p.url}
-                  alt={`Page ${panels.indexOf(p) + 1} of ${panels.length}, ${
-                    p.part === "l" ? "left" : "right"
-                  } half`}
-                  className="absolute inset-y-0 h-full w-auto max-w-none select-none"
-                  style={{ left: p.part === "l" ? 0 : "-100%" }}
+                  alt={`Page ${panels.indexOf(p) + 1} of ${panels.length}`}
+                  className="shrink-0 select-none object-contain"
+                  style={style}
                   draggable={false}
                 />
-              </div>
-            ) : (
-              <img
-                key={p.id}
-                ref={pageRef}
-                src={sharp[p.id] ?? adjusted[p.id] ?? p.url}
-                alt={`Page ${panels.indexOf(p) + 1} of ${panels.length}`}
-                className="shrink-0 select-none object-contain"
-                style={style}
-                draggable={false}
-              />
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
       {panels.length > 0 && total > 0 && panels.length < total && (

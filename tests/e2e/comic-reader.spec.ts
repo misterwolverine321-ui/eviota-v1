@@ -144,4 +144,63 @@ test.describe("comic reader", () => {
     await pinch(400, 80);
     await expect.poll(() => surface(page).getAttribute("data-comic-zoom")).toBe("1.00");
   });
+
+  test("a pinch on the page reaches the spread it asks for and keeps the point under the fingers", async ({
+    page,
+  }) => {
+    await importCbz(page);
+    const row = page.locator("[data-comic-fit] div.flex.items-center").first();
+    const box = await row.boundingBox();
+    if (!box) throw new Error("page row has no box");
+    const ax = box.x + box.width * 0.25;
+    const ay = box.y + box.height * 0.4;
+    const fractionAt = () =>
+      page.evaluate(
+        ({ x, y }) => {
+          const r = document
+            .querySelector("[data-comic-fit] div.flex.items-center")!
+            .getBoundingClientRect();
+          return {
+            fx: (x - r.left) / r.width,
+            fy: (y - r.top) / r.height,
+            w: r.width,
+            h: r.height,
+          };
+        },
+        { x: ax, y: ay },
+      );
+    const before = await fractionAt();
+    await page.evaluate(
+      ({ cx, cy }) => {
+        const el = document.querySelector("[data-comic-fit]")!;
+        const fire = (type: string, id: number, x: number) =>
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: id,
+              pointerType: "touch",
+              clientX: x,
+              clientY: cy,
+              bubbles: true,
+              isPrimary: id === 1,
+            }),
+          );
+        fire("pointerdown", 1, cx - 40);
+        fire("pointerdown", 2, cx + 40);
+        for (let i = 1; i <= 12; i++) {
+          const d = 80 + (320 * i) / 12;
+          fire("pointermove", 1, cx - d / 2);
+          fire("pointermove", 2, cx + d / 2);
+        }
+        fire("pointerup", 1, cx - 200);
+        fire("pointerup", 2, cx + 200);
+      },
+      { cx: ax, cy: ay },
+    );
+    await expect
+      .poll(async () => Number(await surface(page).getAttribute("data-comic-zoom")))
+      .toBeGreaterThan(4.5);
+    const after = await fractionAt();
+    expect(Math.abs((after.fx - before.fx) * after.w)).toBeLessThan(24);
+    expect(Math.abs((after.fy - before.fy) * after.h)).toBeLessThan(24);
+  });
 });

@@ -80,6 +80,7 @@ export function useComicZoom(
         const cy = (el.scrollTop + vy) * k - vy;
         pendingScroll.current = () => ({ x: cx, y: cy });
       }
+      zoomRef.current = target;
       setZoom(target);
       setTick((t) => t + 1);
     },
@@ -99,7 +100,9 @@ export function useComicZoom(
         if (!point) return null;
         return { x: point.x - c.clientWidth / 2, y: point.y - c.clientHeight / 2 };
       };
-      setZoom(clamp(next, MIN_ZOOM, MAX_ZOOM));
+      const level = clamp(next, MIN_ZOOM, MAX_ZOOM);
+      zoomRef.current = level;
+      setZoom(level);
       // The zoom may be unchanged between two same-size panels; bump a tick so
       // the layout effect still runs and re-centres.
       setTick((t) => t + 1);
@@ -122,6 +125,7 @@ export function useComicZoom(
 
   const reset = useCallback(() => {
     pendingScroll.current = () => ({ x: 0, y: 0 });
+    zoomRef.current = 1;
     setZoom(1);
     setTick((t) => t + 1);
   }, []);
