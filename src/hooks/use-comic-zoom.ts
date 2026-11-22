@@ -52,6 +52,19 @@ export function useComicZoom(
     };
   };
 
+  const clampPan = useCallback(
+    (el: HTMLElement) => {
+      const content = contentRef?.current ?? null;
+      if (!content) return;
+      const o = contentOrigin(el, content);
+      const axis = (start: number, size: number, view: number, v: number) =>
+        size <= view ? start + size / 2 - view / 2 : clamp(v, start, start + size - view);
+      el.scrollLeft = axis(o.x, o.w, el.clientWidth, el.scrollLeft);
+      el.scrollTop = axis(o.y, o.h, el.clientHeight, el.scrollTop);
+    },
+    [contentRef],
+  );
+
   /** Zoom to `next`, keeping the content under (clientX, clientY) still. */
   const zoomTo = useCallback(
     (next: number, clientX?: number, clientY?: number) => {
@@ -121,7 +134,8 @@ export function useComicZoom(
     // intent readable when the content is smaller than the frame.
     el.scrollLeft = Math.max(0, point.x);
     el.scrollTop = Math.max(0, point.y);
-  }, [zoom, tick, containerRef]);
+    clampPan(el);
+  }, [zoom, tick, containerRef, clampPan]);
 
   const reset = useCallback(() => {
     pendingScroll.current = () => ({ x: 0, y: 0 });
@@ -229,6 +243,7 @@ export function useComicZoom(
         // is measured after layout, so the two compose.
         el.scrollLeft -= midX - p.midX;
         el.scrollTop -= midY - p.midY;
+        clampPan(el);
         zoomToRef.current(zoomRef.current * k, midX, midY);
         pinch.current = { dist, midX, midY };
         return;
@@ -242,8 +257,9 @@ export function useComicZoom(
       d.y = e.clientY;
       el.scrollLeft -= dx;
       el.scrollTop -= dy;
+      clampPan(el);
     },
-    [containerRef],
+    [containerRef, clampPan],
   );
 
   const onPointerUp = useCallback(
