@@ -203,4 +203,79 @@ test.describe("comic reader", () => {
     expect(Math.abs((after.fx - before.fx) * after.w)).toBeLessThan(24);
     expect(Math.abs((after.fy - before.fy) * after.h)).toBeLessThan(24);
   });
+
+  test.describe("real touch", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    async function pinchWithTouch(page: Page, cx: number, cy: number, from: number, to: number) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [
+          { x: cx - from / 2, y: cy, id: 1 },
+          { x: cx + from / 2, y: cy, id: 2 },
+        ],
+      });
+      for (let i = 1; i <= 15; i++) {
+        const d = from + ((to - from) * i) / 15;
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [
+            { x: cx - d / 2, y: cy, id: 1 },
+            { x: cx + d / 2, y: cy, id: 2 },
+          ],
+        });
+        await page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+
+    test("a pinch on the page keeps the spot under the fingers", async ({ page, browserName }) => {
+      test.skip(
+        browserName !== "chromium",
+        "touch input is simulated through Chromium's DevTools protocol",
+      );
+      await importCbz(page);
+      const row = page.locator("[data-comic-fit] div.flex.items-center").first();
+      const before = await row.boundingBox();
+      if (!before) throw new Error("page row has no box");
+      const ax = before.x + before.width * 0.2;
+      const ay = before.y + before.height * 0.2;
+      await pinchWithTouch(page, ax, ay, 80, 400);
+      await expect
+        .poll(async () => Number(await surface(page).getAttribute("data-comic-zoom")))
+        .toBeGreaterThan(4.5);
+      const after = await row.boundingBox();
+      if (!after) throw new Error("page row has no box");
+      const landX = after.x + ((ax - before.x) / before.width) * after.width;
+      const landY = after.y + ((ay - before.y) / before.height) * after.height;
+      expect(Math.abs(landX - ax)).toBeLessThan(24);
+      expect(Math.abs(landY - ay)).toBeLessThan(24);
+    });
+
+    test("a pinch on the blank space above the page lands the page edge under the fingers", async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(
+        browserName !== "chromium",
+        "touch input is simulated through Chromium's DevTools protocol",
+      );
+      await importCbz(page);
+      const frame = await surface(page).boundingBox();
+      const row = page.locator("[data-comic-fit] div.flex.items-center").first();
+      const before = await row.boundingBox();
+      if (!frame || !before) throw new Error("comic surface has no box");
+      const ax = frame.x + frame.width / 2;
+      const ay = frame.y + frame.height * 0.08;
+      expect(ay).toBeLessThan(before.y);
+      await pinchWithTouch(page, ax, ay, 80, 400);
+      await expect
+        .poll(async () => Number(await surface(page).getAttribute("data-comic-zoom")))
+        .toBeGreaterThan(4.5);
+      const after = await row.boundingBox();
+      if (!after) throw new Error("page row has no box");
+      expect(Math.abs(after.y - ay)).toBeLessThan(24);
+    });
+  });
 });

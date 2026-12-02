@@ -134,8 +134,7 @@ export function useComicZoom(
     // intent readable when the content is smaller than the frame.
     el.scrollLeft = Math.max(0, point.x);
     el.scrollTop = Math.max(0, point.y);
-    clampPan(el);
-  }, [zoom, tick, containerRef, clampPan]);
+  }, [zoom, tick, containerRef]);
 
   const reset = useCallback(() => {
     pendingScroll.current = () => ({ x: 0, y: 0 });
@@ -243,7 +242,6 @@ export function useComicZoom(
         // is measured after layout, so the two compose.
         el.scrollLeft -= midX - p.midX;
         el.scrollTop -= midY - p.midY;
-        clampPan(el);
         zoomToRef.current(zoomRef.current * k, midX, midY);
         pinch.current = { dist, midX, midY };
         return;
